@@ -557,6 +557,35 @@
       border-left-color: #b9f0cc
     }
 
+    .image-viewer {
+      display: block;
+      max-width: min(92vw, 900px);
+      max-height: 78vh;
+      width: auto;
+      height: auto;
+      margin: 8px auto 14px;
+      object-fit: contain;
+      border-radius: 14px;
+      background: #201914;
+    }
+
+    @media (max-width: 820px) {
+      #toasts {
+        left: 12px;
+        right: 12px;
+        bottom: 86px;
+        align-items: stretch;
+      }
+
+      .toast {
+        max-width: none;
+        box-sizing: border-box;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+        text-align: center;
+      }
+    }
+
     .ov {
       position: fixed;
       inset: 0;
@@ -2374,7 +2403,48 @@
     }
   .loc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.loc-x{border:0;background:none;cursor:pointer;font-size:1.05rem;line-height:1;padding:0 0 0 4px;color:inherit}.loc-bar select{margin:6px 0}.loc-tag{color:var(--mut);font-size:.85rem;margin:3px 0}
 .loc-search{display:flex;align-items:center;gap:8px;border:1px solid var(--bd,#d9ded9);border-radius:10px;padding:2px 10px;background:#fff;margin:6px 0}.loc-search input{border:0;outline:0;flex:1;min-width:0;background:transparent}.loc-search:focus-within{box-shadow:0 0 0 3px #0f6b5e33}
-</style>
+    /* NavegaciÃ³n mÃ³vil: centrada, uniforme y adaptable */
+    @media (max-width: 820px) {
+      .side {
+        left: 50%;
+        right: auto;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: min(calc(100vw - 24px), 520px);
+        transform: translateX(-50%);
+        justify-content: center;
+        align-items: stretch;
+        gap: 0;
+        padding: 6px 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .side::-webkit-scrollbar { display: none }
+
+      .side a.nl,
+      .side button.nl {
+        flex: 0 1 clamp(58px, 17vw, 82px);
+        min-width: 58px;
+        max-width: 82px;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 9px 5px;
+        border-radius: 15px;
+      }
+
+      .side a.nl:before {
+        width: auto;
+        font-size: 1.12rem;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .side { width: calc(100vw - 16px); padding-inline: 4px }
+      .side a.nl,
+      .side button.nl { flex-basis: 56px; min-width: 52px; padding-inline: 2px; font-size: .64rem }
+    }
+  </style>
 </head>
 
 <body>
@@ -2652,6 +2722,14 @@ ${fld("password", "Contraseña (mín. 8, con letra y número)", "password", 'aut
       }
     };
     document.addEventListener("click", e => { const a = e.target.closest("[data-act]"); if (a && A[a.dataset.act]) { if (a.dataset.act !== "closeOv" || e.target === a) A[a.dataset.act](a, e) } });
+    document.addEventListener("click", e => {
+      const avatar = e.target.closest(".avatar, .av, .story-avatar, .profile-avatar");
+      if (!avatar || avatar.closest("#modal")) return;
+      const bg = getComputedStyle(avatar).backgroundImage, match = bg.match(/url\(["']?(.*?)["']?\)/);
+      if (!match || !match[1] || match[1] === "none") return;
+      e.preventDefault(); e.stopPropagation();
+      openModal(`<h3>Foto de perfil</h3><img class="image-viewer" src="${esc(match[1])}" alt="Foto de perfil ampliada"><button class="btn sec" data-act="closeOv2">Cerrar</button>`);
+    }, true);
 
     /* Imágenes: se reducen para no agotar localStorage */
     function readImg(file, max = 900) {
@@ -3008,11 +3086,35 @@ ${suggestions.length ? `<section class="feed-side-card"><h3>Descubre marcas</h3>
         if (!save()) { [DB.posts, DB.comments, DB.likes] = s; return } toast("Publicación eliminada", "success"); render(true)
       }
     });
+    /* ModeraciÃ³n local: una llamada a Gemini debe ejecutarse en servidor para no exponer la API key. */
+    const MODERATION_PHRASES = [
+      "pesimo servicio", "una porqueria", "cero profesionalismo", "nunca mas vuelvo", "no lo recomiendo", "esperaba mucho mas", "una decepcion total", "servicio mediocre", "lo hacen a medias", "no les importa el cliente", "antes era bueno ahora empeoro",
+      "nadie contesta", "me tienen dando vueltas", "me dejaron en visto", "no responden los mensajes", "me trataron mal", "personal grosero", "personal maleducado", "sin empatia", "un estorbo", "te cuelgan la llamada", "linea siempre ocupada",
+      "demoran una eternidad", "tardaron semanas", "dias esperando respuesta", "nunca llegaron", "me dejaron plantado", "no se presentaron", "se demoran mas", "hora de cola para nada",
+      "carisimo para lo que ofrecen", "estafa de precios", "me cobraron de mas", "cobros ocultos", "cobraron algo que no pedi", "subieron el precio sin avisar", "cobran por todo", "ultimo sol", "precio de lujo servicio de quinta", "no me devuelven mi dinero",
+      "es una estafa", "son unos ladrones", "cuidado estafadores", "me robaron", "me timaron", "publicidad enganosa", "prometen una cosa y dan otra", "no cumplen lo que ofrecen", "indecopi", "es una piramide", "es una trampa", "pague y desaparecieron",
+      "no funciona", "salio defectuoso", "llego roto", "llego danado", "llego incompleto", "no es lo que mostraban", "calidad pesima", "material barato", "se malogro", "quedo peor que antes", "trabajo quedo mal",
+      "no respetan la garantia", "no aceptan devoluciones", "hice un reclamo", "nunca me respondieron", "largas con el reembolso", "libro de reclamaciones", "producto peor", "no cumplen con lo prometido", "informales", "irresponsables", "cambiaron las condiciones", "cancelaron sin avisar", "datos falsos", "puro cuento",
+      "estaba sucio", "habia cucarachas", "habia moscas", "me intoxique", "me cayo mal", "me enferme", "falta de higiene", "cero limpieza", "es peligroso", "riesgo mi seguridad", "me accidente", "sin medidas de seguridad",
+      "pagina no carga", "app se cuelga", "no llega el codigo", "pago no se proceso", "me descontaron", "sistema pesimo", "puro error", "no puedo ingresar", "me cobraron dos veces", "filtraron mis datos", "llamadas spam",
+      "competencia es mil veces mejor", "ni comparacion", "mas barato y mejor", "cambie de proveedor", "cancelo mi suscripcion", "me doy de baja", "perdieron un cliente", "ya no confio", "les di muchas oportunidades",
+      "gracias por nada", "un 10 en ignorar clientes", "los mejores en cobrar de mas", "otra vez cerrado", "una cagada de servicio", "pura paja", "puro floro", "me tienen harto", "que asco de atencion", "que roche", "ni cagando regreso", "conchudos", "sinverguenzas", "una lacra", "un desastre", "un chiste",
+      "inutil", "discriminacion", "por mi apariencia", "por mi acento", "me las van a pagar", "los voy a hacer cerrar", "voy a hacer viral", "los voy a funar", "los voy a denunciar", "mi abogado", "voy a ir a la prensa", "hagan compartir", "para que nadie caiga",
+      "mejor compra en", "borran los comentarios negativos", "solo responden a los elogios", "respuesta automatica", "publicidad y poca solucion", "ni siquiera piden disculpas", "se aprovechan de la gente", "explotan a sus trabajadores", "venden datos", "letra chica abusiva"
+    ];
+    const MODERATION_EMOJIS = /[😡🤬👎🤡💩🤮🙄😤]/u;
+    const normalizeModerationText = text => String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}\s!?$€.,:/-]/gu, " ").replace(/\s+/g, " ").trim();
+    const isNegativeComment = text => {
+      const raw = String(text), normalized = normalizeModerationText(raw), letters = raw.match(/[A-Za-zÁÉÍÓÚáéíóúÑñ]/g) || [], upper = raw.match(/[A-ZÁÉÍÓÚÑ]/g) || [];
+      return MODERATION_PHRASES.some(phrase => normalized.includes(phrase)) || MODERATION_EMOJIS.test(raw) ||
+        (letters.length >= 10 && upper.length / letters.length > .72) || /[!?]{3,}/.test(raw) || /(.)\1{4,}/iu.test(normalized) || /https?:\/\//i.test(raw);
+    };
     Object.assign(forms, {
       comment(f) {
         const u = me(); if (!u) return needLogin(); const p = DB.posts.find(x => x.id === f.dataset.id); if (!p || !visiblePost(p)) return;
         const t = f.text.value.replace(/[\u0000-\u0008\u000B-\u001F]/g, "").trim();
         if (!t) return toast("Escribe un comentario.", "error"); if (t.length > 500) return toast("Máximo 500 caracteres.", "error");
+        if (isNegativeComment(t)) { toast("Comentario eliminado autom\u00e1ticamente por moderaci\u00f3n.", "error"); f.reset(); return }
         const snap = DB.comments.slice(); DB.comments.push({ id: uid("cm"), postId: p.id, cafeId: p.cafeId, userId: u.id, text: t, createdAt: now() });
         if (commit("comments", snap)) { OPEN.add(p.id); render(true) }
       },
@@ -3560,7 +3662,30 @@ ${suggestions.length ? `<section class="feed-side-card"><h3>Descubre marcas</h3>
       press: () => `<ellipse cx="200" cy="252" rx="100" ry="12" fill="#00000030"/><rect x="130" y="92" width="120" height="150" rx="14" fill="#ffffff44" stroke="#fff" stroke-width="5"/><rect x="138" y="142" width="104" height="92" rx="10" fill="#4a2c1b"/><rect x="186" y="50" width="8" height="60" fill="#fff"/><rect x="164" y="40" width="52" height="12" rx="6" fill="#f0b429"/><path d="M250 122h22a22 22 0 0 1 0 60h-22" fill="none" stroke="#fff" stroke-width="9"/>`
     };
     /* Fotos reales por URL pública (Unsplash). Para cambiar una foto, reemplaza su URL en esta tabla. */
-    const UNS = (id, w, h) => "https://images.unsplash.com/photo-" + id + "?auto=format&fit=crop&q=70&w=" + w + (h ? "&h=" + h : "");
+    const UNS = (id, w, h) => {
+      let n = 0; for (const c of String(id)) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+      const hue = n % 360, hue2 = (hue + 42) % 360;
+      return svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h || w}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${hue} 45% 28%)"/><stop offset="1" stop-color="hsl(${hue2} 68% 54%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * .82}" cy="${(h || w) * .18}" r="${Math.min(w, h || w) * .28}" fill="#fff" fill-opacity=".12"/><circle cx="${w * .18}" cy="${(h || w) * .86}" r="${Math.min(w, h || w) * .36}" fill="#000" fill-opacity=".12"/><text x="50%" y="53%" text-anchor="middle" dominant-baseline="middle" font-size="${Math.max(18, Math.min(w, h || w) * .16)}" font-family="Georgia,serif" font-weight="700" fill="#fff">CAFE</text><text x="50%" y="67%" text-anchor="middle" font-size="${Math.max(10, Math.min(w, h || w) * .055)}" font-family="sans-serif" letter-spacing="3" fill="#fff" fill-opacity=".8">COFFEE RED</text></svg>`);
+    };
+    const REAL_POST_IMAGES = [
+      "https://upload.wikimedia.org/wikipedia/commons/e/e4/Latte_and_dark_coffee.jpg",
+      "https://images.pexels.com/photos/312418/pexels-photo-312418.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://www.foodandwine.com/thmb/CCe2JUHfjCQ44L0YTbCu97ukUzA=/1500x0/filters:no_upscale():max_bytes(150000)/Partners-Latte-FT-BLOG0523-09569880de524fe487831d95184495cc.jpg",
+      "https://images.pexels.com/photos/302899/pexels-photo-302899.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/374885/pexels-photo-374885.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/1419939/pexels-photo-1419939.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/2396220/pexels-photo-2396220.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://upload.wikimedia.org/wikipedia/commons/0/04/Cappuccino_at_Sightglass_Coffee.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/4/45/A_small_cup_of_coffee.JPG"
+    ];
+    const REAL_CATALOG_IMAGES = [
+      "https://images.pexels.com/photos/302899/pexels-photo-302899.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "https://images.pexels.com/photos/312418/pexels-photo-312418.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "https://images.pexels.com/photos/374885/pexels-photo-374885.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "https://images.pexels.com/photos/1419939/pexels-photo-1419939.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "https://images.pexels.com/photos/2396220/pexels-photo-2396220.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "https://upload.wikimedia.org/wikipedia/commons/0/04/Cappuccino_at_Sightglass_Coffee.jpg"
+    ];
     const PH = {
       aroma_andino: { av: "1447933601403-0c6688de566e", cv: "1554118811-1e0d58224f24" },
       verde_taza: { av: "1515823064-d6e0c04616a7", cv: "1501339847302-ac426a4a7cbb" },
@@ -3631,8 +3756,8 @@ ${suggestions.length ? `<section class="feed-side-card"><h3>Descubre marcas</h3>
           DB.subs.push({ id: pre + "_s", userId: u.id, planId: "plan_premium", status: "active", createdAt: u.createdAt, endsAt: t + 3650 * 864e5, history: [{ at: u.createdAt, status: "active", by: "demostración" }] });
           DB.brands.push({ id: pre + "_b", cafeId: c.id, avatar: demoPhotos(x).av, cover: demoPhotos(x).cv, logo: "", colors: { primary: col[0], secondary: col[1], accent: col[2], bg: col[3] } });
           DB.locales.push({ id: pre + "_l", cafeId: c.id, name: x.loc[0], address: x.loc[1], hours: x.loc[2], status: "open" });
-          const ps = x.prods.map((p, k) => { const o = { id: pre + "_p" + k, cafeId: c.id, createdAt: t, name: p[0], description: "", image: prodImg(p[0]), category: p[1], price: p[2], promoPrice: p[3], stock: p[4], active: true, localIds: [], prepMin: 5 }; DB.products.push(o); addMove(o, o.stock, "initial", null, "Stock inicial de demostración", null); return o });
-          x.posts.forEach((p, k) => DB.posts.push({ id: pre + "_post" + k, cafeId: c.id, createdAt: t - (k * 5 + i + 1) * 36e5, type: p[0], text: p[1], images: [prodImg(x.prods[p[2].length ? p[2][0] : 0][0])], productIds: p[2].map(j => ps[j].id), offer: p[0] === "Oferta", promoPrice: p[3] || null, offerStart: "", offerEnd: p[0] === "Oferta" ? end : "", status: "published" }));
+      const ps = x.prods.map((p, k) => { const o = { id: pre + "_p" + k, cafeId: c.id, createdAt: t, name: p[0], description: "", image: REAL_CATALOG_IMAGES[(i + k) % REAL_CATALOG_IMAGES.length], category: p[1], price: p[2], promoPrice: p[3], stock: p[4], active: true, localIds: [], prepMin: 5 }; DB.products.push(o); addMove(o, o.stock, "initial", null, "Stock inicial de demostración", null); return o });
+      x.posts.forEach((p, k) => DB.posts.push({ id: pre + "_post" + k, cafeId: c.id, createdAt: t - (k * 5 + i + 1) * 36e5, type: p[0], text: p[1], images: [REAL_POST_IMAGES[(i + k) % REAL_POST_IMAGES.length]], productIds: p[2].map(j => ps[j].id), offer: p[0] === "Oferta", promoPrice: p[3] || null, offerStart: "", offerEnd: p[0] === "Oferta" ? end : "", status: "published" }));
           ch = true;
         }
         x.prods.forEach((p, k) => { const o = DB.products.find(z => z.id === pre + "_p" + k); if (o && !o.image) { o.image = prodImg(p[0]); ch = true } });
@@ -3643,34 +3768,63 @@ ${suggestions.length ? `<section class="feed-side-card"><h3>Descubre marcas</h3>
         DB.comments.push({ id: "demo_cm0", postId: "demo_verde_taza_post0", cafeId: "demo_verde_taza", userId: "demo_aroma_andino_u", text: "¡Qué buena propuesta! Pasaremos a probarlo.", createdAt: now() - 9e5 }, { id: "demo_cm1", postId: "demo_aroma_andino_post1", cafeId: "demo_aroma_andino", userId: "demo_brasas_brunch_u", text: "El cold brew es una joya, muy recomendado.", createdAt: now() - 6e5 });
       }
       DEMO.forEach(x => { /* migración de imágenes: dibujos SVG de demostración -> fotos reales por URL */
-        const pre = "demo_" + x.h, isSvg = v => typeof v === "string" && v.startsWith("data:image/svg"), ph = demoPhotos(x);
+        const pre = "demo_" + x.h, isSvg = v => typeof v === "string" && (/^https?:/i.test(v) || v.startsWith("data:image/svg")), ph = demoPhotos(x);
         const cf = DB.cafes.find(z => z.id === pre); if (cf && !cf.district) { cf.district = DIST[x.h]; ch = true }
         const b = DB.brands.find(z => z.id === pre + "_b"); if (b) { if (isSvg(b.avatar)) { b.avatar = ph.av; ch = true } if (isSvg(b.cover)) { b.cover = ph.cv; ch = true } }
-        x.prods.forEach((p, k) => { const o = DB.products.find(z => z.id === pre + "_p" + k); if (o && isSvg(o.image)) { o.image = prodImg(p[0]); ch = true } });
-        x.posts.forEach((p, k) => { const o = DB.posts.find(z => z.id === pre + "_post" + k); if (o && (o.images || []).some(isSvg)) { o.images = [prodImg(x.prods[p[2].length ? p[2][0] : 0][0])]; ch = true } });
+      x.prods.forEach((p, k) => { const o = DB.products.find(z => z.id === pre + "_p" + k), img = REAL_CATALOG_IMAGES[(DEMO.indexOf(x) + k) % REAL_CATALOG_IMAGES.length]; if (o && o.image !== img) { o.image = img; ch = true } });
+      x.posts.forEach((p, k) => { const o = DB.posts.find(z => z.id === pre + "_post" + k), img = REAL_POST_IMAGES[(DEMO.indexOf(x) + k) % REAL_POST_IMAGES.length]; if (o && (!o.images || o.images[0] !== img)) { o.images = [img]; ch = true } });
       });
-      DB.demoSeeded = true; DB.demoV = 2; if (ch) save();
+      /* Consumidores y actividad de demostraciÃ³n para poblar el feed y las reseÃ±as. */
+      const demoConsumers = [["ana", "Ana Torres", "Miraflores, Lima"], ["marco", "Marco Salazar", "Barranco, Lima"], ["lucia", "Lucia Mendoza", "San Isidro, Lima"], ["diego", "Diego Rojas", "Surco, Lima"], ["sofia", "Sofia Campos", "Jesus Maria, Lima"]];
+      demoConsumers.forEach(([id, name, district], i) => { const uid_ = "demo_consumer_" + id, old = DB.users.find(u => u.id === uid_); if (old) { old.name = name; old.district = district } else DB.users.push({ id: uid_, role: "consumer", name, username: id + "_demo", email: id + "@demo.cafered.local", salt: "0", algo: "weak", hash: "!", district, createdAt: t - (i + 1) * 864e5, demo: true }); });
+      DEMO.forEach((x, i) => { const cafeId = "demo_" + x.h, posts = DB.posts.filter(p => p.cafeId === cafeId).sort((a, b) => a.createdAt - b.createdAt); if (!posts.length) return; const authorA = "demo_consumer_" + demoConsumers[i % demoConsumers.length][0], authorB = "demo_consumer_" + demoConsumers[(i + 1) % demoConsumers.length][0];
+        posts.forEach((p, k) => { const likes = [authorA, authorB, "demo_consumer_" + demoConsumers[(i + k + 2) % demoConsumers.length][0]]; likes.forEach((userId, n) => { const id = "demo_like_" + p.id + "_" + n; if (!DB.likes.some(l => l.id === id)) DB.likes.push({ id, userId, postId: p.id, cafeId, createdAt: p.createdAt + (n + 1) * 3600000 }); }); const comments = [[authorA, ["Se ve increible, definitivamente tenemos que probarlo.", "Que buena recomendacion para el fin de semana."][k % 2]], [authorB, ["Me encanto la propuesta de esta cafeteria.", "La presentacion y los sabores se ven excelentes."][i % 2]]]; comments.forEach(([userId, text], n) => { const id = "demo_comment_" + p.id + "_" + n; if (!DB.comments.some(c => c.id === id)) DB.comments.push({ id, postId: p.id, cafeId, userId, text, createdAt: p.createdAt + (n + 2) * 3600000 }); }); });
+        const reviewId = "demo_review_" + cafeId; if (!DB.reviews.some(r => r.id === reviewId)) DB.reviews.push({ id: reviewId, cafeId, userId: authorA, orderId: "demo_order_" + cafeId, orderCode: "DEMO-" + String(i + 1).padStart(3, "0"), rating: 4 + (i % 2), text: ["Cafe muy agradable y atencion rapida.", "Todo estuvo fresco y bien preparado.", "Buen ambiente, volveria por el cafe."][i % 3], createdAt: t - (i + 2) * 864e5, verified: true, reply: null }); });
+      DB.comments.filter(c => c.id === "demo_cm0").forEach(c => c.text = "Que buena propuesta. Pasaremos a probarlo.");
+      DB.comments.filter(c => c.id === "demo_cm1").forEach(c => c.text = "El cold brew es una joya, muy recomendado.");
+      DB.comments.filter(c => c.id.startsWith("demo_comment_")).forEach(c => { c.text = c.id.endsWith("_0") ? "Se ve increible, definitivamente tenemos que probarlo." : "Me encanto la propuesta de esta cafeteria." });
+      DB.reviews.filter(r => r.id.startsWith("demo_review_")).forEach((r, i) => { r.text = ["Cafe muy agradable y atencion rapida.", "Todo estuvo fresco y bien preparado.", "Buen ambiente, volveria por el cafe."][i % 3] });
+      ch = true; DB.demoSeeded = true; DB.demoV = 2; if (ch) save();
     }
     /* ============ CUENTAS POR DEFECTO (consumidor y cafetería) ============ */
     async function seedDefaults() {
       const t = now(), algo = hasSubtle() ? "pbkdf2" : "weak", pw = "Cafe1234"; let ch = false;
-      const mk = async (id, role, name, username, email, district) => {
+      const mk = async (id, role, name, username, email, district, password = pw) => {
         const old = DB.users.find(u => u.email === email); if (old) return old;
-        const salt = newSalt(), u = { id, role, name, username, email, salt, algo, hash: await hashPw(pw, salt, algo), district, createdAt: t };
+        const salt = newSalt(), u = { id, role, name, username, email, salt, algo, hash: await hashPw(password, salt, algo), district, createdAt: t };
         DB.users.push(u); ch = true; return u;
       };
-      await mk("usr_default_consumer", "consumer", "Cliente de prueba", "cliente_demo", "cliente@cafered.demo", "Miraflores, Lima");
+      const defaultConsumer = await mk("usr_default_consumer", "consumer", "Cliente de prueba", "cliente_demo", "cliente@cafered.demo", "Miraflores, Lima");
+      if (defaultConsumer.avatar !== "image.png") { defaultConsumer.avatar = "image.png"; ch = true }
       const m = await mk("usr_default_manager", "manager", "Gerente de prueba", "gerente_demo", "gerente@cafered.demo", "Miraflores, Lima");
+      await mk("usr_default_admin", "admin", "David", "david", "david@cafered.local", "Lima", "admin1234");
       if (!DB.cafes.some(c => c.ownerId === m.id) && !DB.cafes.some(c => c.handle === "cafe_demo")) {
         const c = { id: "cafe_default", ownerId: m.id, createdAt: t, name: "Café Demo", handle: "cafe_demo", description: "Cafetería de prueba para explorar la red: café de especialidad y repostería del día.", categories: ["Especialidad", "Repostería"], address: "Av. Larco 345", district: "Miraflores, Lima", hours: "Lun–Dom 8:00–20:00", contact: { phone: "01 555 0100", email: "hola@cafedemo.local" }, pickup: "ambas", availability: "open", published: true, payOnSite: true };
         DB.cafes.push(c);
         DB.subs.push({ id: "sub_default", userId: m.id, planId: "plan_premium", status: "active", createdAt: t, endsAt: t + 3650 * 864e5, history: [{ at: t, status: "active", by: "sistema" }] });
         DB.brands.push({ id: "brand_default", cafeId: c.id, avatar: UNS("1495474472287-4d71bcdd2085", 300, 300), cover: UNS("1445116572660-236099ec97a0", 1200, 400), logo: "", colors: { primary: "#0f6b5e", secondary: "#17212b", accent: "#e0a526", bg: "#f3f5f4" } });
         DB.locales.push({ id: "local_default", cafeId: c.id, name: "Local Larco", address: "Av. Larco 345", hours: "Lun–Dom 8:00–20:00", status: "open" });
-        const ps = [["Espresso de la casa", "Café", 7, 40], ["Latte de vainilla", "Café", 11, 30], ["Croissant de mantequilla", "Repostería", 8.5, 20]].map((p, k) => { const o = { id: "prod_default" + k, cafeId: c.id, createdAt: t, name: p[0], description: "", image: prodImg(p[0]), category: p[1], price: p[2], promoPrice: null, stock: p[3], active: true, localIds: [], prepMin: 5 }; DB.products.push(o); addMove(o, o.stock, "initial", null, "Stock inicial", null); return o });
-        DB.posts.push({ id: "post_default0", cafeId: c.id, createdAt: t, type: "Novedad", text: "¡Abrimos nuestro perfil en CoffeeRed! Ven a probar el espresso de la casa en Miraflores.", images: [prodImg(ps[0].name)], productIds: [ps[0].id], offer: false, promoPrice: null, offerStart: "", offerEnd: "", status: "published" });
+        const ps = [["Espresso de la casa", "Café", 7, 40], ["Latte de vainilla", "Café", 11, 30], ["Croissant de mantequilla", "Repostería", 8.5, 20]].map((p, k) => { const o = { id: "prod_default" + k, cafeId: c.id, createdAt: t, name: p[0], description: "", image: REAL_CATALOG_IMAGES[k], category: p[1], price: p[2], promoPrice: null, stock: p[3], active: true, localIds: [], prepMin: 5 }; DB.products.push(o); addMove(o, o.stock, "initial", null, "Stock inicial", null); return o });
+        DB.posts.push({ id: "post_default0", cafeId: c.id, createdAt: t, type: "Novedad", text: "¡Abrimos nuestro perfil en CoffeeRed! Ven a probar el espresso de la casa en Miraflores.", images: [REAL_POST_IMAGES[0]], productIds: [ps[0].id], offer: false, promoPrice: null, offerStart: "", offerEnd: "", status: "published" });
         ch = true;
       }
+      const defaultCafe = DB.cafes.find(c => c.id === "cafe_default"), defaultCustomer = DB.users.find(u => u.email === "cliente@cafered.demo");
+      if (defaultCafe && defaultCustomer) {
+        const defaultLocal = DB.locales.find(l => l.id === "local_default");
+        const extraProducts = [["Cold brew de la casa", "Bebidas frias", 12, 9.9, 25], ["Cheesecake de frutos rojos", "Reposteria", 14, 12, 12]];
+        extraProducts.forEach((p, k) => { const id = "prod_default_extra" + k; if (!DB.products.some(x => x.id === id)) { DB.products.push({ id, cafeId: defaultCafe.id, createdAt: t, name: p[0], description: "Producto de demostracion de Cafe Demo.", image: REAL_CATALOG_IMAGES[k + 3], category: p[1], price: p[2], promoPrice: p[3], stock: p[4], active: true, localIds: [], prepMin: 8 }); ch = true } });
+        const promoProduct = DB.products.find(p => p.id === "prod_default1"); if (promoProduct && promoProduct.promoPrice !== 9.5) { promoProduct.promoPrice = 9.5; ch = true }
+        const defaultPosts = [{ id: "post_default_offer", type: "Oferta", text: "Oferta de la semana: latte de vainilla y cheesecake con precio especial.", image: REAL_POST_IMAGES[3], productIds: ["prod_default1", "prod_default_extra1"], promoPrice: 19.9 }, { id: "post_default_news", type: "Novedad", text: "Ya puedes pedir cold brew y postres frescos en nuestro local de Miraflores.", image: REAL_POST_IMAGES[4], productIds: ["prod_default_extra0", "prod_default_extra1"] }];
+        defaultPosts.forEach((p, i) => { if (!DB.posts.some(x => x.id === p.id)) { DB.posts.push({ id: p.id, cafeId: defaultCafe.id, createdAt: t - (i + 1) * 3600000, type: p.type, text: p.text, images: [p.image], productIds: p.productIds, offer: p.type === "Oferta", promoPrice: p.promoPrice || null, offerStart: "", offerEnd: p.type === "Oferta" ? dkey(t + 14 * 864e5) : "", status: "published" }); ch = true } });
+        const defaultQueue = DB.queues.find(q => q.cafeId === defaultCafe.id) || { id: "queue_default", cafeId: defaultCafe.id, counter: 0 }; if (!DB.queues.some(q => q.id === defaultQueue.id)) DB.queues.push(defaultQueue);
+        const orderCustomers = DB.users.filter(u => u.role === "consumer" && u.id !== defaultCustomer.id && u.demo), orderProducts = DB.products.filter(p => p.cafeId === defaultCafe.id && p.active).slice(0, 2);
+        for (let i = 0; i < 3; i++) { const orderId = "order_default_demo_" + i, customer = orderCustomers[i % orderCustomers.length]; if (customer && !DB.orders.some(o => o.id === orderId) && orderProducts.length) { defaultQueue.counter++; const items = orderProducts.map((p, k) => ({ productId: p.id, name: p.name, unitPrice: effPrice(p), qty: k + 1, subtotal: effPrice(p) * (k + 1) })); DB.orders.push({ id: orderId, code: "CR-DEMO-" + String(defaultQueue.counter).padStart(4, "0"), userId: customer.id, cafeId: defaultCafe.id, cafeName: defaultCafe.name, localId: defaultLocal ? defaultLocal.id : "local_default", localName: defaultLocal ? defaultLocal.name : "Local Larco", createdAt: t - i * 1800000, items, total: items.reduce((s, x) => s + x.subtotal, 0), payMethod: "onsite", payStatus: "pending_onsite", queueNumber: defaultQueue.counter, status: "pending", restocked: false, history: [{ status: "pending", at: t - i * 1800000 }] }); ch = true } }
+        DB.orders.filter(o => o.id.startsWith("order_default_demo_")).forEach((o, i) => { const customer = orderCustomers[i % orderCustomers.length]; if (customer && o.userId !== customer.id) { o.userId = customer.id; ch = true } });
+      }
+      const defaultBrand = DB.brands.find(b => b.id === "brand_default");
+      if (defaultBrand) { if (/^https?:/i.test(defaultBrand.avatar || "")) { defaultBrand.avatar = UNS("1495474472287-4d71bcdd2085", 300, 300); ch = true } if (/^https?:/i.test(defaultBrand.cover || "")) { defaultBrand.cover = UNS("1445116572660-236099ec97a0", 1200, 400); ch = true } }
+      DB.products.filter(p => p.id.startsWith("prod_default")).forEach((p, k) => { const img = REAL_CATALOG_IMAGES[k % REAL_CATALOG_IMAGES.length]; if (p.image !== img) { p.image = img; ch = true } });
+      DB.posts.filter(p => p.id.startsWith("post_default")).forEach(p => { if ((p.images || []).some(i => i.startsWith("data:image") || /^https?:/i.test(i))) { p.images = [REAL_POST_IMAGES[0]]; ch = true } });
       if (ch) save(); return ch;
     }
     const demoN = () => DB.cafes.filter(c => c.demo).length;
